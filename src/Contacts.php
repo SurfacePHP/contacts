@@ -14,11 +14,11 @@ final class Contacts
         return Native::request('contacts', 'pick');
     }
 
-    public static function add(string $name, string $phone, string $email = ''): NativeRequest
+    public static function add(string $name, string $phone, string $email = '', bool $waitForResult = false): NativeRequest
     {
         if (trim($name) === '' || trim($phone) === '') {
             throw new \InvalidArgumentException('Invalid add arguments.');
         }
-        return Native::request('contacts', 'add', compact('name', 'phone', 'email'));
+        return Native::request('contacts', 'add', compact('name', 'phone', 'email', 'waitForResult'));
     }
 }

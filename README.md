@@ -10,4 +10,8 @@ use Surface\Contacts\Contacts;
 ```
 
 - `Contacts::pick()`
-- `Contacts::add(string $name, string $phone, string $email = '')`
+- `Contacts::add(string $name, string $phone, string $email = '', bool $waitForResult = false)`
+
+Pass `waitForResult: true` to wait for the editor to return. `saved` means
+the editor returned `RESULT_OK`. `unconfirmed` covers cancellation and
+editors that do not report saves. Neither result requires reading the address book.

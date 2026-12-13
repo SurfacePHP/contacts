@@ -33,22 +33,38 @@ public final class Contacts implements SurfacePlugin {
                 resolver = a.getContentResolver();
                 pending = done;
             } else if ("add".equals(op)) {
-                a.startActivity(new Intent(Intent.ACTION_INSERT, ContactsContract.RawContacts.CONTENT_URI)
+                Intent intent = new Intent(Intent.ACTION_INSERT, ContactsContract.RawContacts.CONTENT_URI)
                     .putExtra(ContactsContract.Intents.Insert.NAME, p.getString("name"))
                     .putExtra(ContactsContract.Intents.Insert.PHONE, p.getString("phone"))
-                    .putExtra(ContactsContract.Intents.Insert.EMAIL, p.optString("email")));
-                reply(done, true, null);
+                    .putExtra(ContactsContract.Intents.Insert.EMAIL, p.optString("email"));
+                if (p.optBoolean("waitForResult")) {
+                    if (editor != null) throw new IllegalStateException("Contact editor already open");
+                    intent.putExtra("finishActivityOnSaveCompleted", true);
+                    a.startActivityForResult(intent, ADD);
+                    editor = done;
+                } else {
+                    a.startActivity(intent);
+                    reply(done, true, null);
+                }
             } else throw new IllegalArgumentException("Unknown operation");
         } catch (Exception error) {
             reply(done, null, error.toString());
         }
     }
     private static final int PICK = 0x5c31;
+    private static final int ADD = 0x5c34;
+    private Consumer<JSONObject> editor;
     private ContentResolver resolver;
     private Consumer<JSONObject> pending;
 
     @Override
     public void onActivityResult(int code, int result, Intent data) {
+        if (code == ADD && editor != null) {
+            Consumer<JSONObject> callback = editor;
+            editor = null;
+            reply(callback, result == Activity.RESULT_OK ? "saved" : "unconfirmed", null);
+            return;
+        }
         if (code != PICK || pending == null) return;
         Consumer<JSONObject> done = pending;
         pending = null;
