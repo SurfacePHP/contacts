@@ -5,6 +5,10 @@
 <p align="center"><strong>Let the user choose a phone number or create a contact without reading their address book.</strong></p>
 
 <p align="center">
+  <a href="https://packagist.org/packages/surfacephp/contacts"><img alt="Packagist downloads" src="https://img.shields.io/packagist/dt/surfacephp/contacts?style=flat-square&amp;logo=packagist"></a>
+</p>
+
+<p align="center">
   <a href="#installation">Installation</a> ·
   <a href="#usage">Usage</a> ·
   <a href="src/Contacts.php">PHP API</a> ·
