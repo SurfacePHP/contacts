@@ -1,13 +1,39 @@
-# surfacephp/contacts
+<p align="center">
+  <a href="https://github.com/SurfacePHP/surface"><img src="docs/banner.svg" alt="SurfacePHP Contacts" width="100%"></a>
+</p>
 
-Phone contact picker and system contact editor. pick returns name and phone or null on cancellation. add returns true on handoff only. No bulk contact permission required.
+<p align="center"><strong>Let the user choose a phone number or create a contact without reading their address book.</strong></p>
 
-Android 13+ · MIT. Install from a private Composer repository and rebuild the app.
-Each call returns a `Surface\NativeRequest`; handle errors and cancellation.
+<p align="center">
+  <a href="#installation">Installation</a> ·
+  <a href="#usage">Usage</a> ·
+  <a href="src/Contacts.php">PHP API</a> ·
+  <a href="https://github.com/SurfacePHP/surface/blob/main/docs/plugins.md">Plugin guide</a> ·
+  <a href="LICENSE">MIT</a>
+</p>
+
+## Installation
+
+```sh
+composer require surfacephp/contacts
+```
+
+Rebuild your Android app (API 33+).
+
+## Usage
+
+Open the system contact editor with a name and number filled in:
 
 ```php
 use Surface\Contacts\Contacts;
+
+$editor = Contacts::add('Alex Chen', '+12025550142', waitForResult: true);
 ```
+
+<details>
+<summary>API notes and limitations</summary>
+
+Phone contact picker and system contact editor. pick returns name and phone or null on cancellation. add returns true on handoff only. No bulk contact permission required.
 
 - `Contacts::pick()`
 - `Contacts::add(string $name, string $phone, string $email = '', bool $waitForResult = false)`
@@ -15,3 +41,5 @@ use Surface\Contacts\Contacts;
 Pass `waitForResult: true` to wait for the editor to return. `saved` means
 the editor returned `RESULT_OK`. `unconfirmed` covers cancellation and
 editors that do not report saves. Neither result requires reading the address book.
+
+</details>
