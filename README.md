@@ -9,7 +9,8 @@
   <a href="#usage">Usage</a> ·
   <a href="src/Contacts.php">PHP API</a> ·
   <a href="https://github.com/SurfacePHP/surface/blob/main/docs/plugins.md">Plugin guide</a> ·
-  <a href="LICENSE">MIT</a>
+  <a href="LICENSE">MIT</a> ·
+  <a href="#sponsors">Sponsors</a>
 </p>
 
 ## Installation
@@ -43,3 +44,7 @@ the editor returned `RESULT_OK`. `unconfirmed` covers cancellation and
 editors that do not report saves. Neither result requires reading the address book.
 
 </details>
+
+## Sponsors
+
+**Fully funded by [Layeron](https://layeron.dev).** · [Open Collective](https://opencollective.com/surfacephp) · [Become a sponsor](https://github.com/SurfacePHP/surface#sponsors)
