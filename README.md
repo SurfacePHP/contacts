@@ -25,6 +25,9 @@ composer require surfacephp/contacts
 
 Rebuild your Android app (API 33+).
 
+The iOS development backend presents the system phone-number picker or
+new-contact editor. Set `SURFACE_APPLE_NSContactsUsageDescription` for your app.
+
 ## Usage
 
 Open the system contact editor with a name and number filled in:
