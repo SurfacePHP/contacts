@@ -55,3 +55,8 @@ editors that do not report saves. Neither result requires reading the address bo
 ## Sponsors
 
 **Fully funded by [Layeron](https://layeron.dev).** · [Open Collective](https://opencollective.com/surfacephp) · [Become a sponsor](https://github.com/SurfacePHP/surface#sponsors)
+
+
+## Desktop support
+
+Linux, Windows and macOS: pick reads the first phone number from a user-selected UTF-8 vCard (1 MiB maximum). add opens a temporary vCard in the default handler. Saving is unconfirmed. Requires Zenity on Linux. Temporary exports may remain after early app exit.
