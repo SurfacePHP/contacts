@@ -11,6 +11,9 @@ import android.provider.ContactsContract.CommonDataKinds.Phone;
 import android.database.Cursor;
 import android.content.ContentResolver;
 import android.net.Uri;
+import android.os.CancellationSignal;
+import android.os.Handler;
+import android.os.Looper;
 
 public final class Contacts implements SurfacePlugin {
     private static void reply(Consumer<JSONObject> done, Object value, String error) {
@@ -29,10 +32,16 @@ public final class Contacts implements SurfacePlugin {
         try {
             if ("pick".equals(op)) {
                 if (pending != null) throw new IllegalStateException("Picker already open");
-                a.startActivityForResult(new Intent(Intent.ACTION_PICK, Phone.CONTENT_URI), PICK);
+                pickCode = 0x7b00 | (++serial & 0xff);
                 resolver = a.getContentResolver();
                 pending = done;
+                ui.postDelayed(pickTimeout, 240_000);
+                a.startActivityForResult(new Intent(Intent.ACTION_PICK, Phone.CONTENT_URI), pickCode);
             } else if ("add".equals(op)) {
+                if (!(p.opt("name") instanceof String) || p.getString("name").trim().isEmpty()
+                        || !(p.opt("phone") instanceof String) || p.getString("phone").trim().isEmpty()
+                        || (p.has("waitForResult") && !(p.opt("waitForResult") instanceof Boolean)))
+                    throw new IllegalArgumentException("Invalid contact arguments");
                 Intent intent = new Intent(Intent.ACTION_INSERT, ContactsContract.RawContacts.CONTENT_URI)
                     .putExtra(ContactsContract.Intents.Insert.NAME, p.getString("name"))
                     .putExtra(ContactsContract.Intents.Insert.PHONE, p.getString("phone"))
@@ -40,50 +49,87 @@ public final class Contacts implements SurfacePlugin {
                 if (p.optBoolean("waitForResult")) {
                     if (editor != null) throw new IllegalStateException("Contact editor already open");
                     intent.putExtra("finishActivityOnSaveCompleted", true);
-                    a.startActivityForResult(intent, ADD);
+                    editorCode = 0x7c00 | (++serial & 0xff);
                     editor = done;
+                    ui.postDelayed(editorTimeout, 240_000);
+                    a.startActivityForResult(intent, editorCode);
                 } else {
                     a.startActivity(intent);
                     reply(done, true, null);
                 }
             } else throw new IllegalArgumentException("Unknown operation");
         } catch (Exception error) {
-            reply(done, null, error.toString());
+            if (pending == done) finishPick(null, "Cannot open contact picker");
+            else if (editor == done) finishEditor(null, "Cannot open contact editor");
+            else reply(done, null, error.toString());
         }
     }
-    private static final int PICK = 0x5c31;
-    private static final int ADD = 0x5c34;
+    private static int serial;
+    private int pickCode, editorCode;
+    private final Handler ui = new Handler(Looper.getMainLooper());
+    private final Runnable editorTimeout = () -> finishEditor(null, "Contact editor timed out; save unconfirmed");
+    private final Runnable pickTimeout = () -> finishPick(null, "Contact picker timed out");
     private Consumer<JSONObject> editor;
     private ContentResolver resolver;
     private Consumer<JSONObject> pending;
+    private CancellationSignal lookup;
+
+    private void finishEditor(String result, String error) {
+        if (editor == null) return;
+        ui.removeCallbacks(editorTimeout);
+        Consumer<JSONObject> callback = editor;
+        editor = null;
+        reply(callback, result, error);
+    }
+
+    private void finishPick(JSONObject value, String error) {
+        if (pending == null) return;
+        ui.removeCallbacks(pickTimeout);
+        Consumer<JSONObject> done = pending;
+        pending = null;
+        resolver = null;
+        if (lookup != null) {
+            try { lookup.cancel(); } catch (RuntimeException ignored) {}
+            lookup = null;
+        }
+        reply(done, value, error);
+    }
+
+    @Override public void onHostDestroyed() {
+        finishEditor(null, "Contact host destroyed");
+        finishPick(null, "Contact host destroyed");
+    }
 
     @Override
     public void onActivityResult(int code, int result, Intent data) {
-        if (code == ADD && editor != null) {
-            Consumer<JSONObject> callback = editor;
-            editor = null;
-            reply(callback, result == Activity.RESULT_OK ? "saved" : "unconfirmed", null);
+        if (code == editorCode && editor != null) {
+            finishEditor(result == Activity.RESULT_OK ? "saved" : "unconfirmed", null);
             return;
         }
-        if (code != PICK || pending == null) return;
-        Consumer<JSONObject> done = pending;
-        pending = null;
-        if (result != Activity.RESULT_OK || data == null || data.getData() == null) {
-            reply(done, null, null);
+        if (code != pickCode || pending == null || lookup != null) return;
+        if (result != Activity.RESULT_OK) {
+            finishPick(null, null);
             return;
         }
-        Uri uri = data.getData();
-        if (!ContactsContract.AUTHORITY.equals(uri.getAuthority()) || !"content".equals(uri.getScheme())) {
-            reply(done, null, "Invalid contact URI");
+        Uri uri = data == null ? null : data.getData();
+        if (uri == null || !ContactsContract.AUTHORITY.equals(uri.getAuthority()) || !"content".equals(uri.getScheme())) {
+            finishPick(null, "Invalid contact URI");
             return;
         }
+        ContentResolver source = resolver;
+        CancellationSignal signal = lookup = new CancellationSignal();
+        ui.removeCallbacks(pickTimeout);
+        ui.postDelayed(pickTimeout, 25_000);
         new Thread(() -> {
-            try (Cursor c = resolver.query(uri, new String[]{Phone.DISPLAY_NAME, Phone.NUMBER}, null, null, null)) {
-                if (c == null || !c.moveToFirst()) throw new IllegalStateException("Contact unavailable");
-                reply(done, new JSONObject().put("name", c.getString(0)).put("phone", c.getString(1)), null);
+            JSONObject value;
+            try (Cursor c = source.query(uri, new String[]{Phone.DISPLAY_NAME, Phone.NUMBER}, null, null, null, signal)) {
+                if (c == null || !c.moveToFirst() || c.isNull(1)) throw new IllegalStateException();
+                value = new JSONObject().put("name", c.isNull(0) ? "" : c.getString(0)).put("phone", c.getString(1));
             } catch (Exception e) {
-                reply(done, null, e.toString());
+                ui.post(() -> { if (lookup == signal) finishPick(null, "Contact unavailable"); });
+                return;
             }
-        }).start();
+            ui.post(() -> { if (lookup == signal) finishPick(value, null); });
+        }, "Surface contacts").start();
     }
 }
